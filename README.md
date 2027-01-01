@@ -5,7 +5,7 @@ SplitMint is a full-stack expense-sharing prototype for recording group expenses
 ## Stack
 
 - Client: React, Vite, React Router, Axios and Tailwind CSS (`client/`).
-- Server: Node.js, Express, MongoDB via Mongoose, bcrypt and JWT (`server/`).
+- Server: Node.js, Express, MongoDB via Mongoose, bcryptjs and JWT (`server/`).
 
 ## Run locally
 
@@ -51,6 +51,37 @@ Open the local URL printed by Vite (usually http://localhost:5173). To check the
 3. Add a ₹100 expense paid by Alice, split equally between both participants.
 4. The balance response should show Alice +₹50 and Bob −₹50, with a suggested ₹50 settlement from Bob to Alice. The current UI displays participant IDs in the balance and settlement lists.
 5. Try a custom split totalling less than the expense amount, or percentages not totalling 100: the API should reject it with HTTP 400.
+
+## Split modes and balance behavior
+
+The expense endpoint accepts `groupId`, `description`, `amount`, `payerParticipantId`, `splitMode` and an array of `splits` entries. Each entry contains a `participantId` and a numeric `value`.
+
+For example, a ₹120 expense paid by Alice with a ₹40/₹80 custom split has this request body (replace the placeholders with the IDs returned by your local API):
+
+```json
+{
+  "groupId": "<group-id>",
+  "description": "Lunch",
+  "amount": 120,
+  "payerParticipantId": "<alice-id>",
+  "splitMode": "custom",
+  "splits": [
+    { "participantId": "<alice-id>", "value": 40 },
+    { "participantId": "<bob-id>", "value": 80 }
+  ]
+}
+```
+
+The expected net balances are Alice +₹80 and Bob −₹80, with a suggested ₹80 transfer from Bob to Alice.
+
+- `equal`: divides the expense amount among the supplied split entries; their `value` fields are ignored by the balance calculation.
+- `custom`: values are amounts and must sum to the expense total within the API's 0.01 tolerance (exclusive).
+- `percentage`: values are percentage points and must sum to 100 within the same tolerance.
+- A group supports at most three participants. Use valid participants from the same group and non-empty splits for local testing.
+- Balances are recalculated from recorded expenses. Suggested settlements are rounded to two decimal places; they are not saved payment records.
+- Avoid deleting participants or groups containing expenses in the prototype, because existing expense records are not automatically removed or reconciled.
+
+These examples describe the current source behavior, not completed runtime tests. Financial-grade rounding, stronger validation and group-level access control would be needed before handling real expenses.
 
 ## API overview
 
